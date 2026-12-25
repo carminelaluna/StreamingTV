@@ -10,26 +10,29 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - name: Build
+        env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           set -x
           set -o pipefail
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
           {
             java -version
-            echo "SDK_ROOT=$ANDROID_SDK_ROOT"
-            command -v sdkmanager || echo "SDKMANAGER-NOT-FOUND"
-            sdkmanager --version || true
+            yes | sdkmanager --licenses > /dev/null || true
             sdkmanager "platforms;android-35" "build-tools;35.0.0"
-            gradle assembleDebug --no-daemon --stacktrace
+            curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+            unzip -q /tmp/gradle.zip -d /opt
+            /opt/gradle-8.9/bin/gradle assembleDebug --no-daemon --stacktrace
           } 2>&1 | tee build.log
       - name: Surface error
         if: failure()
         run: |
           if [ -f build.log ]; then
-            echo "::error title=Build failed::$(grep -E '^e: |error:|FAILURE|What went wrong|NOT-FOUND|not found' build.log | head -c 900 | tr '\n' ' | ')"
+            echo "::error title=Build failed::$(grep -E '^e: |error:|FAILURE|What went wrong' build.log | head -c 900 | tr '\n' ' | ')"
           else
-            echo "::error title=Build failed::build.log assente: fallimento prima del passo Build"
+            echo "::error title=Build failed::build.log assente"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
