@@ -5,7 +5,7 @@ import dev.vixclient.domain.ServerOption
 import dev.vixclient.domain.Title
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-
+import kotlinx.serialization.decodeFromString
 /**
  * Parsing puro: nessun I/O, così è testabile.
  * Tutti i selettori sono deliberatamente tolleranti: il markup cambia.
