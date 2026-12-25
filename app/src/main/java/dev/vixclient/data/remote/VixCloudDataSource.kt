@@ -39,23 +39,37 @@ class VixCloudDataSource @Inject constructor(
         Scraper.cards(get("$b${SiteProfile.PATH_SEARCH}?q=$query"), b)
     }
 
-    override suspend fun episodes(titleId: Long): List<Episode> = withContext(Dispatchers.IO) {
+override suspend fun episodes(titleId: Long): List<Episode> = withContext(Dispatchers.IO) {
         val b = base()
-        Scraper.episodes(get(SiteProfile.watch(b, titleId, null)))
+        val path = SiteProfile.PATH_TITLE.replace("{id}", titleId.toString())
+        // la rotta Laravel è {id}-{slug}: se senza slug non redirige, si riprova con uno slug fittizio
+        val html = runCatching { get(b + path) }
+            .getOrElse { get("$b$path-x") }
+        Scraper.episodes(html)
+    }
+
+    private suspend fun iframeHtml(b: String, titleId: Long, episodeId: Long?): String {
+        val candidates = buildList {
+            if (episodeId != null) add(SiteProfile.iframe(b, titleId, episodeId))
+            add(SiteProfile.iframe(b, titleId, null))
+            if (episodeId != null) add(SiteProfile.watch(b, titleId, episodeId))
+            add(SiteProfile.watch(b, titleId, null))
+        }
+        var lastError: Throwable? = null
+        for (url in candidates) {
+            val html = runCatching { get(url) }
+                .getOrElse { lastError = it; "" }
+            if (html.isNotEmpty() && Scraper.embedUrl(html) != null) return html
+        }
+        throw ResolveError("Nessun embed trovato (${lastError?.message ?: "HTML senza embed"})")
     }
 
     override suspend fun resolve(titleId: Long, episodeId: Long?): StreamHandle =
         withContext(Dispatchers.IO) {
             val b = base()
+            val html = iframeHtml(b, titleId, episodeId)
 
-            // 1. pagina iframe, fallback pagina watch
-            val iframeHtml = runCatching { get(SiteProfile.iframe(b, titleId, episodeId)) }
-                .getOrElse { get(SiteProfile.watch(b, titleId, episodeId)) }
-
-            val embed = Scraper.embedUrl(iframeHtml)
-                ?: throw ResolveError("Embed non trovato")
-
-            // 2. embed (il Referer lo aggiunge l'interceptor)
+            val embed = Scraper.embedUrl(html) ?: throw ResolveError("Embed non trovato")
             val embedHtml = get(embed)
 
             val videoId = Scraper.videoId(embedHtml) ?: throw ResolveError("videoId assente")
