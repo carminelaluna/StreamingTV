@@ -1,51 +1,50 @@
-package dev.vixclient.vm
+package dev.vixclient.ui
 
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.vixclient.data.CatalogRepository
-import dev.vixclient.domain.Episode
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import javax.inject.Inject
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import dev.vixclient.vm.TitleViewModel
 
-@HiltViewModel
-class TitleViewModel @Inject constructor(
-    private val repo: CatalogRepository,
-    saved: SavedStateHandle
-) : ViewModel() {
+@Composable
+fun TitleScreen(
+    titleId: Long,
+    titleName: String,
+    onPlay: (Long?, String, String) -> Unit,
+    onBack: () -> Unit,
+    vm: TitleViewModel = hiltViewModel()
+) {
+    val episodes by vm.episodes.collectAsState()
+    val loading by vm.loading.collectAsState()
+    val error by vm.error.collectAsState()
 
-    val titleId: Long = when (val raw = saved.get<Any?>("id")) {
-        is Long -> raw
-        is Int -> raw.toLong()
-        is String -> raw.toLongOrNull() ?: 0L
-        else -> 0L
-    }
+    Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp)) {
+        FocusButton("Indietro", onBack)
+        Spacer(Modifier.height(16.dp))
+        Text(titleName, color = Color.White, fontSize = 28.sp)
+        Spacer(Modifier.height(16.dp))
 
-    val titleName: String = saved.get<String>("name").orEmpty()
-
-    private val _episodes = MutableStateFlow<List<Episode>>(emptyList())
-    val episodes: StateFlow<List<Episode>> = _episodes
-
-    private val _loading = MutableStateFlow(true)
-    val loading: StateFlow<Boolean> = _loading
-
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error
-
-    init {
-        viewModelScope.launch {
-            runCatching { repo.episodes(titleId) }
-                .onSuccess {
-                    _error.value = null
-                    _episodes.value = it
+        if (loading) {
+            Text("Caricamento…", color = Color.Gray)
+        } else {
+            error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
+            if (episodes.isEmpty()) {
+                FocusButton("Riproduci") { onPlay(null, titleName, "") }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(episodes, key = { it.id }) { ep ->
+                        FocusButton(ep.label) { onPlay(ep.id, titleName, "") }
+                    }
                 }
-                .onFailure {
-                    _error.value = "${it::class.simpleName}: ${it.message} | titleId=$titleId"
-                }
-            _loading.value = false
+            }
         }
     }
 }
