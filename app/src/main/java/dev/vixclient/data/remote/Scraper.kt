@@ -14,7 +14,7 @@ object Scraper {
 
     private val EMBED = Regex("""https://vixcloud\.cc/embed/[^"'\s<>]+""")
     private val CARDS = Regex(
-        """href="[^"]*?/titles/(\d+)-([^"#?]*)"[\s\S]{0,400}?src="(https?://[^"]+)"[\s\S]{0,200}?alt="([^"]*)""""
+        """href="[^"]*?/titles/(\d+)-([^"#?]*)"[\s\S]{0,400}?src="(https?://[^"]+)"[\s\S]{0,200}?alt="([^"]*)"""
     )
     private val EPISODES = Regex("""episode_id=(\d+)""")
     private val STREAMS = Regex("""window\.streams\s*=\s*(\[[\s\S]*?])\s*;""")
