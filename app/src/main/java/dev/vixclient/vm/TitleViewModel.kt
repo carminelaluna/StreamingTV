@@ -22,7 +22,6 @@ class TitleViewModel @Inject constructor(
         ?: saved.get<String>("id")?.toLongOrNull()
         ?: 0L
     val titleName: String = saved.get<String>("name").orEmpty()
-    val titleName: String = saved.get<String>("name") ?: ""
 
     private val _episodes = MutableStateFlow<List<Episode>>(emptyList())
     val episodes: StateFlow<List<Episode>> = _episodes
