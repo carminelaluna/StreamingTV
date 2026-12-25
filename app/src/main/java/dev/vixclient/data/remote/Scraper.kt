@@ -16,7 +16,8 @@ object Scraper {
     private val CARDS = Regex(
         """href="[^"]*?/titles/(\d+)-([^"#?]*)"[\s\S]{0,400}?src="(https?://[^"]+)"[\s\S]{0,200}?alt="([^"]*)""""
     )
-    private val EPISODES = Regex("""episode_id=(\d+)""")
+    private val EPISODE_NUM = Regex("""class="number"[^>]*>\s*(\d+)\s*<""")
+    private val EPISODE_ID = Regex("""data-episode-id="(\d+)"|episode_id=(\d+)""")
     private val STREAMS = Regex("""window\.streams\s*=\s*(\[[\s\S]*?])\s*;""")
     private val TOKEN = Regex("""'token'\s*:\s*'([a-fA-F0-9]{16,64})'""")
     private val EXPIRES = Regex("""'expires'\s*:\s*'(\d+)'""")
@@ -41,10 +42,17 @@ object Scraper {
             )
         }.distinctBy { it.id }.toList()
 
-    fun episodes(html: String): List<Episode> =
-        EPISODES.findAll(html).map { it.groupValues[1].toLong() }
-            .distinct().toList()
-            .mapIndexed { i, id -> Episode(id, "Episodio ${i + 1}") }
+   fun episodes(html: String): List<Episode> =
+        html.split("class=\"slider-item\"")
+            .mapNotNull { chunk ->
+                val num = EPISODE_NUM.find(chunk)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: return@mapNotNull null
+                val real = EPISODE_ID.find(chunk)?.let { m ->
+                    m.groupValues[1].ifBlank { m.groupValues[2] }.toLongOrNull()
+                }
+                Episode(real ?: num.toLong(), "Episodio $num")
+            }
+            .distinctBy { it.label }
 
     fun videoId(html: String): String? = VIDEO_ID.find(html)?.groupValues?.get(1)
 
