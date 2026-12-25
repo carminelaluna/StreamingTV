@@ -17,10 +17,13 @@ class TitleViewModel @Inject constructor(
     saved: SavedStateHandle
 ) : ViewModel() {
 
-    val titleId: Long = saved.get<Long>("id")
-        ?: saved.get<Int>("id")?.toLong()
-        ?: saved.get<String>("id")?.toLongOrNull()
-        ?: 0L
+    val titleId: Long = when (val raw = saved.get<Any?>("id")) {
+        is Long -> raw
+        is Int -> raw.toLong()
+        is String -> raw.toLongOrNull() ?: 0L
+        else -> 0L
+    }
+
     val titleName: String = saved.get<String>("name").orEmpty()
 
     private val _episodes = MutableStateFlow<List<Episode>>(emptyList())
@@ -29,10 +32,19 @@ class TitleViewModel @Inject constructor(
     private val _loading = MutableStateFlow(true)
     val loading: StateFlow<Boolean> = _loading
 
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
     init {
         viewModelScope.launch {
             runCatching { repo.episodes(titleId) }
-                .onSuccess { _episodes.value = it }
+                .onSuccess {
+                    _error.value = null
+                    _episodes.value = it
+                }
+                .onFailure {
+                    _error.value = "${it::class.simpleName}: ${it.message} | titleId=$titleId"
+                }
             _loading.value = false
         }
     }
