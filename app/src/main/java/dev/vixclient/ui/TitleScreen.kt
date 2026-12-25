@@ -24,6 +24,7 @@ fun TitleScreen(
 ) {
     val episodes by vm.episodes.collectAsState()
     val loading by vm.loading.collectAsState()
+    val error by vm.error.collectAsState()
 
     Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp)) {
         FocusButton("Indietro", onBack)
@@ -33,12 +34,15 @@ fun TitleScreen(
 
         if (loading) {
             Text("Caricamento…", color = Color.Gray)
-        } else if (episodes.isEmpty()) {
-            FocusButton("Riproduci") { onPlay(null, titleName, "") }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(episodes, key = { it.id }) { ep ->
-                    FocusButton(ep.label) { onPlay(ep.id, titleName, "") }
+            error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
+            if (episodes.isEmpty()) {
+                FocusButton("Riproduci") { onPlay(null, titleName, "") }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(episodes, key = { it.id }) { ep ->
+                        FocusButton(ep.label) { onPlay(ep.id, titleName, "") }
+                    }
                 }
             }
         }
